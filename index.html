@@ -894,6 +894,7 @@ function viewHome(){
      <div class="row between dim" style="font-size:12px;margin-top:8px"><span>${tp.next?'To '+tp.next:'Top rank reached'}</span><span class="tnum">${tp.next?tp.need+' pts':'APEX'}</span></div><div class="bar" style="height:6px;margin-top:4px"><i style="width:${tp.pct}%"></i></div></div></div>
     ${warn}</div></section>
   ${coachCard()}
+  ${weekStrip()}
   <div class="split">
    <section class="card"><div class="row between" style="margin-bottom:6px"><h2>Daily challenges</h2><span class="dim tnum" style="font-size:12px">${icon('clock')} resets in ~${hrs}h</span></div>
     ${S.ch.list.map((c,i)=>`<div class="ch"><div><b>${esc(c.t)}</b><div class="dim" style="font-size:13px">+${c.xp} XP &middot; +${c.d} diamonds</div></div>${c.claimed?'<span class="pill good">Claimed</span>':c.p>=c.g?`<button class="btn sm" data-act="claim" data-i="${i}">Claim</button>`:`<span class="tnum mut">${c.p}/${c.g}</span>`}<div class="bar"><i style="width:${c.p/c.g*100}%"></i></div></div>`).join('')}</section>
@@ -933,17 +934,35 @@ function renderChatLast(){const mm=$('#msgs');if(!mm)return;const last=S.chat[S.
 
 /* ---------- logs ---------- */
 function logStats(l){let sets=0,done=0,vol=0;l.exs.forEach(e=>e.sets.forEach(s=>{sets++;if(s.done){done++;vol+=(+s.w||0)*(+s.r||0)}}));return{sets,done,vol}}
+const LOGF={q:'',f:'all'};
+function logRow(x){const s=logStats(x);return `<section class="card"><div class="logrow"><div style="min-width:0"><div class="row" style="gap:8px"><h3>${esc(x.title)}</h3><span class="pill ${x.done?'good':'warn'}">${x.done?'Done':(x.date>today()?'Planned':'In progress')}</span></div>
+     <div class="dim" style="font-size:13px">${fmtDate(x.date)} &middot; ${x.exs.length} exercises &middot; ${s.done}/${s.sets} sets &middot; ${Math.round(s.vol)} kg volume</div>
+     <div class="mut" style="font-size:13px;margin-top:4px">${x.exs.map(e=>esc(e.name)).join(' · ')}</div></div>
+     <div class="row"><button class="btn sm" data-act="openlog" data-id="${x.id}">Open</button>${x.done?`<button class="btn ghost sm" data-act="repeatlog" data-id="${x.id}">Repeat</button>`:''}<button class="btn ghost sm" data-act="dellog" data-id="${x.id}" data-c="0">Delete</button></div></div></section>`}
+/* upgrade 19: search and status filters on the Logs list */
+function logListHTML(){
+  if(!S.logs.length)return `<section class="card" style="text-align:center;padding:34px 18px"><h3>No logs yet</h3><p class="mut" style="margin:8px 0 16px">Every workout you do lives here. Let the coach build your first one.</p><button class="btn" data-act="askplan">${icon('bolt')} Build my first workout</button></section>`;
+  const q=LOGF.q.trim().toLowerCase();
+  const list=S.logs.filter(x=>{
+    const st=x.done?'done':(x.date>today()?'planned':'progress');
+    if(LOGF.f!=='all'&&LOGF.f!==st)return false;
+    if(!q)return true;
+    return (x.title+' '+x.date+' '+x.exs.map(e=>e.name).join(' ')).toLowerCase().includes(q)});
+  if(!list.length)return `<section class="card" style="text-align:center;padding:24px 18px"><p class="mut">No logs match. Try another search or filter.</p></section>`;
+  return list.map(logRow).join('');
+}
 function viewLogs(){
   const l=S.logs.find(x=>x.id===S.openLog);if(l)return logDetail(l);
   const tot=S.logs.filter(x=>x.done).length,vol=S.logs.reduce((a,x)=>a+logStats(x).vol,0);
+  const chip=(k,v)=>`<button class="opt ${LOGF.f===k?'on':''}" data-logf="${k}">${v}</button>`;
   $('#view').innerHTML=`<div class="stack"><div class="row between"><div><div class="eyebrow">History</div><h1>Workout logs</h1></div>
    <div class="row"><button class="btn" data-act="askplan">${icon('bolt')} Coach builds one</button><button class="btn ghost" data-act="newlog">${icon('plus')} New log</button></div></div>
    <div class="grid g3 keep"><div class="stat"><b class="tnum">${tot}</b><span>Completed</span></div><div class="stat"><b class="tnum">${S.stats.sets}</b><span>Sets done</span></div><div class="stat"><b class="tnum">${Math.round(vol).toLocaleString()}</b><span>Volume (kg)</span></div></div>
-   ${S.logs.length?S.logs.map(x=>{const s=logStats(x);return `<section class="card"><div class="logrow"><div style="min-width:0"><div class="row" style="gap:8px"><h3>${esc(x.title)}</h3><span class="pill ${x.done?'good':'warn'}">${x.done?'Done':(x.date>today()?'Planned':'In progress')}</span></div>
-     <div class="dim" style="font-size:13px">${fmtDate(x.date)} &middot; ${x.exs.length} exercises &middot; ${s.done}/${s.sets} sets &middot; ${Math.round(s.vol)} kg volume</div>
-     <div class="mut" style="font-size:13px;margin-top:4px">${x.exs.map(e=>esc(e.name)).join(' · ')}</div></div>
-     <div class="row"><button class="btn sm" data-act="openlog" data-id="${x.id}">Open</button><button class="btn ghost sm" data-act="dellog" data-id="${x.id}" data-c="0">Delete</button></div></div></section>`}).join('')
-    :`<section class="card" style="text-align:center;padding:34px 18px"><h3>No logs yet</h3><p class="mut" style="margin:8px 0 16px">Every workout you do lives here. Let the coach build your first one.</p><button class="btn" data-act="askplan">${icon('bolt')} Build my first workout</button></section>`}</div>`}
+   <div class="card flat stack" style="gap:10px"><input type="search" id="logq" placeholder="Search by workout, exercise or date" value="${esc(LOGF.q)}" style="width:100%" aria-label="Search logs"><div class="opts">${chip('all','All')}${chip('done','Done')}${chip('progress','In progress')}${chip('planned','Planned')}</div></div>
+   <div id="loglist" class="stack">${logListHTML()}</div></div>`;
+  const qi=$('#logq');if(qi)qi.addEventListener('input',e=>{LOGF.q=e.target.value;const ll=$('#loglist');if(ll)ll.innerHTML=logListHTML()});
+  $('#view').querySelectorAll('[data-logf]').forEach(b=>b.addEventListener('click',()=>{LOGF.f=b.dataset.logf;viewLogs()}));
+}
 function logDetail(l){
   const s=logStats(l);
   $('#view').innerHTML=`<div class="stack"><div class="row between"><button class="btn ghost sm" data-act="closelog">&larr; All logs</button><span class="pill ${l.done?'good':'warn'}">${l.done?'Completed':'In progress'}</span></div>
@@ -1065,17 +1084,18 @@ function showDemoModal(k){
   const o=overlay(`<div class="box stack" style="align-items:center">${demoCard(k)}<button class="btn ghost" data-x>Close</button></div>`);
   hydrate(o);o.onclick=e=>{if(e.target.closest('[data-x]')||e.target===o)o.remove()}}
 const TUT=[
- {ic:'sun',t:'Welcome to APEX',d:'A gym that plays like a game. Every set you finish feeds your rank. This quick tour shows how everything works.'},
- {ic:'chat',t:'Your AI coach',d:'Ask how to do a lift and the coach replies with an animated form clip plus start and finish photos. It builds workouts and copies the way you talk. Attach a photo of your setup for a form check.'},
- {ic:'log',t:'Workout logs',d:'Every workout is a log. Tick each set to earn XP, then finish the workout for a bonus. Your whole history lives in Logs, and you can start new logs any time.'},
- {ic:'flame',t:'Streaks and ranks',d:'Train daily to grow your streak. Streak days and XP raise your rank from Rookie to APEX. Miss 3 days in a row and you lose 150 XP, which can drop your rank.'},
- {ic:'diamond',t:'Diamonds and mini-games',d:'Workouts and challenges pay out diamonds. Spend 5 per mini-game to win bonus XP and a few diamonds back.'},
- {ic:'target',t:'Daily challenges',d:'Three fresh challenges every day. Complete them on the Home screen and claim extra XP and diamonds.'},
- {ic:'music',t:'Sound and music',d:'Sound effects and built-in training tracks play while you use the app. Mute either one from the top bar.'}];
+ {ic:'sun',t:'Welcome to APEX',sum:'Log a workout, earn XP, grow your rank.',pts:['Tap Logs, then New log to start a workout','Tick each set you finish to earn XP','Finish the workout for a bonus']},
+ {ic:'flame',t:'Streaks and ranks',sum:'Train on consecutive days to keep your streak.',pts:['Your rank rises with XP and streak days','Miss 3 days in a row and you lose 150 XP','Any finished workout restarts your streak']},
+ {ic:'chat',t:'Your AI coach',sum:'Ask anything about training, in your own words.',pts:['Ask for a form clip or a full workout plan','Plans use the equipment you picked in setup','Attach a photo of your setup for a form check']},
+ {ic:'diamond',t:'Diamonds and mini-games',sum:'Workouts and challenges pay diamonds.',pts:['Finish daily challenges to earn diamonds','Each mini-game costs 5 diamonds to play','Win to get XP and a few diamonds back']},
+ {ic:'target',t:'Home and music',sum:'Home shows what matters today.',pts:['Daily challenges reset every day','The This week strip fills in each day you train','Mute sound or music from the top bar']}];
 function runTutorial(){
   return new Promise(res=>{let i=0;const o=overlay('');
-    const draw=()=>{const s=TUT[i];o.innerHTML=`<div class="box card hot rankup"><div class="dots" aria-hidden="true">${TUT.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div>${icon(s.ic,'bigico')}<h1 style="font-size:28px">${s.t}</h1><p class="mut" style="max-width:44ch">${s.d}</p>
-      <div class="row" style="justify-content:center"><button class="btn ghost" data-t="skip">Skip</button>${i?'<button class="btn ghost" data-t="back">Back</button>':''}<button class="btn" data-t="next">${i===TUT.length-1?'Let\'s go':'Next'}</button></div></div>`};
+    const draw=()=>{const s=TUT[i],last=i===TUT.length-1;o.innerHTML=`<div class="box card hot rankup stack" style="gap:14px"><div class="row between"><div class="dots" aria-hidden="true">${TUT.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div><span class="dim tnum" style="font:600 12px var(--fd,inherit);letter-spacing:.12em">STEP ${i+1} OF ${TUT.length}</span></div>
+      <div class="row" style="gap:12px;align-items:center">${icon(s.ic,'bigico')}<h1 style="font-size:24px;margin:0">${s.t}</h1></div>
+      <p style="margin:0;font-size:16px;font-weight:600">${s.sum}</p>
+      <ul style="margin:0;padding-left:20px;display:grid;gap:8px;font-size:14.5px;line-height:1.4">${s.pts.map(x=>`<li>${x}</li>`).join('')}</ul>
+      <div class="row" style="justify-content:space-between"><button class="btn ghost" data-t="skip">Skip</button><div class="row" style="gap:8px">${i?'<button class="btn ghost" data-t="back">Back</button>':''}<button class="btn" data-t="next">${last?"Let's go":'Next'}</button></div></div></div>`};
     o.onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;sfx('click');const a=b.dataset.t;if(a==='skip'||(a==='next'&&i===TUT.length-1)){o.remove();res()}else{i+=a==='next'?1:-1;draw()}};draw()})}
 function runOnboarding(){
   return new Promise(res=>{
@@ -2547,9 +2567,9 @@ function skState(sc,m,t,idx){
 /* ---- drawing ---- */
 const lerp=(a,b,t)=>a+(b-a)*t,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 function skIK(ax,ay,bx,by,l1,l2,dir){let dx=bx-ax,dy=by-ay,d=Math.min(Math.hypot(dx,dy),l1+l2-.01);const a1=Math.acos(cl((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1)),base=Math.atan2(dy,dx);return[ax+l1*Math.cos(base+dir*a1),ay+l1*Math.sin(base+dir*a1)]}
-function skLine(g,pts){g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]);g.stroke()}
+function skLine(g,pts){g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]);g.stroke();/* round joints, Alan Becker style */g.save();g.fillStyle=g.strokeStyle;for(let i=1;i<pts.length-1;i++){g.beginPath();g.arc(pts[i][0],pts[i][1],g.lineWidth*.7,0,7);g.fill()}g.restore()}
 function skHead(g,c,hx,hy,r,k,t,flip){
-  g.beginPath();g.arc(hx,hy,r,0,7);g.stroke();const a=c.acc;g.save();
+  g.beginPath();g.arc(hx,hy,r,0,7);g.save();g.fillStyle='#0a0b14';g.fill();g.restore();g.stroke();const a=c.acc;g.save();
   if(a==='headband'){g.lineWidth*=.8;skLine(g,[[hx-r,hy-r*.35],[hx+r,hy-r*.35]]);skLine(g,[[hx-r,hy-r*.35],[hx-r*1.9,hy-r*.1+Math.sin(t*9)*r*.2]])}
   else if(a==='band'){skLine(g,[[hx-r,hy-r*.45],[hx+r,hy-r*.45]])}
   else if(a==='crown'){g.fillStyle=c.c;g.beginPath();g.moveTo(hx-r*.8,hy-r*.8);g.lineTo(hx-r*.8,hy-r*1.7);g.lineTo(hx-r*.3,hy-r*1.2);g.lineTo(hx,hy-r*1.9);g.lineTo(hx+r*.3,hy-r*1.2);g.lineTo(hx+r*.8,hy-r*1.7);g.lineTo(hx+r*.8,hy-r*.8);g.closePath();g.fill()}
@@ -2950,6 +2970,25 @@ document.addEventListener('submit',async e=>{
     if(REG.list.some(x=>x.id!==a.id&&x.username.toLowerCase()===nu.toLowerCase()))throw'That username is taken on this device.';
     a.username=nu;const r=REG.list.find(x=>x.id===a.id);if(r)r.username=nu;saveReg();flash();toast('Username updated.','good');viewPrefs();
   }catch(err){er.textContent=String(err);er.hidden=false}});
+
+/* upgrade 16: "This week" strip on Home, a row of seven days that fills as you train */
+function weekStrip(){
+  const pd=n=>String(n).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+pd(d.getMonth()+1)+'-'+pd(d.getDate());
+  const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push({k:ds(d),L:'SMTWTFS'[d.getDay()],t:i===0})}
+  const keys=new Set(days.map(d=>d.k));
+  const inWin=(S.logs||[]).filter(l=>keys.has(l.date)&&(l.done||l.exs.some(e=>e.sets.some(s=>s.done))));
+  const hit={};inWin.forEach(l=>{hit[l.date]=1});
+  let reps=0;inWin.forEach(l=>l.exs.forEach(e=>e.sets.forEach(s=>{if(s.done)reps+=(+s.r)||0})));
+  const sess=inWin.length;
+  return `<section class="card stack" style="gap:10px"><div class="row between"><h2>This week</h2><span class="dim tnum" style="font-size:12.5px">${sess} session${sess===1?'':'s'} &middot; ${reps} reps</span></div>
+  <div class="row" style="justify-content:space-between;gap:6px">${days.map(d=>`<div style="flex:1;min-width:0;text-align:center"><div class="dim" style="font:600 11px var(--fd,inherit);letter-spacing:.1em">${d.L}</div><div style="width:100%;max-width:36px;aspect-ratio:1;margin:6px auto 0;border-radius:50%;border:2px solid ${hit[d.k]?'var(--acc,#ff2440)':'var(--line,#3a3a4a)'};background:${hit[d.k]?'var(--acc,#ff2440)':'transparent'};${d.t?'box-shadow:0 0 0 3px rgba(255,36,64,.28)':''}"></div></div>`).join('')}</div>
+  <p class="dim" style="font-size:12.5px;margin:0">${sess?'Every filled dot is a day you trained. Keep the row full.':'Log one workout today to fill your first dot.'}</p></section>`;
+}
+/* upgrade 20: Repeat a finished workout as a new log, same exercises, same set count and rep target */
+Object.assign(ACT,{repeatlog:a=>{
+  const x=S.logs.find(l=>l.id===a.dataset.id);if(!x)return;
+  const exs=x.exs.map(e=>{const m=/x\s*(.+)$/i.exec(e.target||'');return{name:e.name,sets:e.sets.length||3,reps:m?m[1].trim():'8-12',rest:e.rest}});
+  createLog(x.title,exs,'');go('logs');toast('Repeated "'+x.title+'". Log your sets today.','good')}});
 /* ============ handlers for the new pages ============ */
 const openOrNewLog=()=>{let l=curLog();if(!l||l.done)l=S.logs.find(x=>!x.done);if(!l)l=createLog('Custom Workout',[]);return l};
 Object.assign(ACT,{
