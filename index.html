@@ -1,3 +1,5 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>APEX</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -2712,8 +2714,9 @@ function viewShorts(){
   const s=skInit(),sc=skCurrent(),kit=skKit(sc),E=SK_EX[sc.ex];skStop();
   $('#view').innerHTML=`<div class="stack">${head('Marketing','Stickman Shorts')}
   <section class="card hot stack"><div class="row between"><div style="min-width:0"><div class="eyebrow">Today's Short &middot; ${esc(sc.kind.toUpperCase())}</div><h2 style="font-size:18px">${esc(sc.title)}</h2></div><button class="btn ghost sm" data-act="skshuf">Different story</button></div>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="skstory" data-k="comeback">Watch: Comeback story</button><button class="btn ghost sm" data-act="skstory" data-k="awakening">Watch: Awakening story</button></div>
    <div class="row" style="flex-wrap:wrap;gap:8px">${(sc.arc?sc.cast.map(id=>skChar(id)):sc.members.map(m=>m.c)).map(c=>`<span class="pill" style="border-color:${c.c};color:${c.c}">${esc(c.n)}</span>`).join('')}${sc.arc?`<span class="pill good">${sc.kind==='comeback'?'Story: Comeback':'Story: Awakening'}</span>`:''}<span class="pill">${esc(E.n)}</span><span class="pill">${esc(sc.music.n)}</span></div>
-   <div style="display:grid;place-items:center"><canvas id="sk-cv" width="360" height="640" style="width:min(100%,300px);aspect-ratio:9/16;border-radius:14px;border:1px solid var(--line);background:#000" aria-label="Stickman short preview"></canvas></div>
+   <div style="display:grid;place-items:center"><canvas id="sk-cv" width="360" height="640" style="height:min(58vh,520px);width:auto;max-width:100%;aspect-ratio:9/16;border-radius:14px;border:1px solid var(--line);background:#000" aria-label="Stickman short preview"></canvas></div>
    <div class="row" style="gap:10px;flex-wrap:nowrap"><button class="btn" id="sk-play" data-act="skplay">Play with sound</button><input type="range" id="sk-seek" min="0" max="${SK_DUR}" step="0.1" value="0" style="flex:1;min-width:0" aria-label="Seek"><span id="sk-time" class="dim tnum" style="font-size:12px;white-space:nowrap">0.0 / ${SK_DUR}s</span></div>
    <p class="dim" style="font-size:12.5px;margin:0">2D stickman animation drawn live on a canvas. Structure: hook 0-5s, action 5-35s, results 35-45s, APEX promo 45-58s. All music and sound effects are original and generated in your browser.</p></section>
   <section class="card stack"><h2>Export video</h2><div id="sk-exp" class="stack"></div></section>
@@ -2725,7 +2728,7 @@ function viewShorts(){
    <form id="sk-nf" class="row" style="gap:8px"><input id="sk-nn" maxlength="14" placeholder="New character, e.g. FURY" style="flex:1;min-width:0"><button class="btn sm" type="submit">Create</button></form></section></div>`;
   SK.cv=$('#sk-cv');skPaint(sc.dur>0?Math.min(SK.t,SK_DUR):0);skUI();
   document.querySelectorAll('.sk-th').forEach(cv=>{const g=cv.getContext('2d'),c=skChar(cv.dataset.id);g.clearRect(0,0,160,220);g.save();g.translate(0,0);g.scale(.5,.5);skFigure(g,c,160,430,.85,'squat',{state:'done',phase:0},.4);g.restore()})}
-Object.assign(ACT,{skplay:()=>{if(SK.playing)skStop();else skPlay()},skshuf:()=>{const s=skInit();s.offset++;SK.sc=null;SK.t=0;sfx('click');viewShorts()},skexp:a=>skExport(a.dataset.q),sksave:()=>skSave(),
+Object.assign(ACT,{skstory:a=>{const s=skInit();skStop();SK.sc=skArc(a.dataset.k,skDay()+s.offset);SK.t=0;sfx('click');viewShorts()},skplay:()=>{if(SK.playing)skStop();else skPlay()},skshuf:()=>{const s=skInit();s.offset++;SK.sc=null;SK.t=0;sfx('click');viewShorts()},skexp:a=>skExport(a.dataset.q),sksave:()=>skSave(),
  skcopy:async a=>{const k=a.dataset.k,kit=skKit(skCurrent()),v={title:kit.title,caption:kit.caption,desc:kit.description,tags:kit.tags}[k];try{await navigator.clipboard.writeText(v);toast('Copied.','good')}catch(e){toast('Select the text and copy it manually.','warn')}},
  skpub:a=>skPublish(a.dataset.d)});
 document.addEventListener('input',e=>{if(e.target.id==='sk-seek'&&!SK.playing)skPaint(+e.target.value);if(e.target.id==='sk-link'){skInit().link=e.target.value.trim().slice(0,200);save()}});
@@ -3115,5 +3118,3 @@ if(window.claude&&typeof window.claude.use==='function'){
     const b=$('#cbadge');if(b){b.textContent='AI coach live';b.className='pill good'}const pb=$('#photobtn');if(pb&&LIM&&LIM.images)pb.hidden=false;if(CUR==='verify')viewVerify()}).catch(()=>{})}
 initShared();enterApp();
 </script>
-
-<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}</script>
